@@ -32,8 +32,9 @@ export const plain = (minor, places = 2) => minor == null ? '' :
   `${Math.floor(minor / 10 ** places)},${String(minor % 10 ** places).padStart(places, '0')}`;
 
 /* ---------- citire ---------- */
+const voided = s => new Set(s.events.filter(e => e.type === 'void').map(e => e.purchaseId));
 export const purchaseOf = (s, id) => {
-  const returned = new Set(s.events.filter(e => e.type === 'return').map(e => e.purchaseId));
+  const returned = new Set(s.events.filter(e => e.type === 'return' || e.type === 'void').map(e => e.purchaseId));
   return s.events.findLast(e => e.type === 'purchase' && e.watchId === id && !returned.has(e.id)) || null;
 };
 export const isClosed = (s, year) => s.events.some(e => e.type === 'rollover' && e.from === year);
@@ -46,11 +47,14 @@ export const vintageIn = (s, year, except) => s.watches.filter(w => {
 });
 export function yearSummary(s, year) {
   let available = s.budgets[year]?.base ?? 0, spent = 0, unknown = 0, saved = 0;
+  const gone = voided(s);
   for (const e of s.events) {
     if (e.type === 'adjust' && e.year === year) available += e.minor;
+    if (e.type === 'transfer' && e.to === year) available += e.minor;
+    if (e.type === 'transfer' && e.from === year) available -= e.minor;
     if (e.type === 'rollover' && e.to === year) available += e.minor;
     if (e.type === 'rollover' && e.from === year) available -= e.minor;
-    if (e.type === 'purchase' && e.year === year) {
+    if (e.type === 'purchase' && e.year === year && !gone.has(e.id)) {
       if (e.totalRON == null) unknown++;
       else {
         spent += e.totalRON;
@@ -69,7 +73,7 @@ export function yearSummary(s, year) {
 }
 export const years = s => [...new Set([...Object.keys(s.budgets).map(Number),
   ...s.watches.filter(w => w.status === 'planned' && w.year).map(w => w.year),
-  ...s.events.flatMap(e => [e.year, e.to].filter(Boolean))])].sort((a, b) => a - b);
+  ...s.events.flatMap(e => [e.year, e.from, e.to].filter(Boolean))])].sort((a, b) => a - b);
 
 /* ---------- modificări: întorc mereu o stare nouă ---------- */
 const validYear = y => Number.isInteger(y) && y >= 2000 && y <= 2100;
@@ -121,6 +125,32 @@ export function giveBack(s, { id, watchId, date, ts }) {
   n.watches.find(w => w.id === watchId).status = 'archived';
   return n;
 }
+// Anulează o bifă greșită. Evenimentul inițial rămâne în istoric, dar nu mai contează în calcule.
+export function undoPurchase(s, { id, watchId, ts }) {
+  const p = purchaseOf(s, watchId) || fail('Nu există o achiziție activă');
+  if (isClosed(s, p.year)) fail(`Anul ${p.year} este închis`);
+  const n = clone(s), w = n.watches.find(x => x.id === watchId);
+  n.events.push({ id, type: 'void', ts, watchId, purchaseId: p.id });
+  if (p.planYear && !isClosed(s, p.planYear)) { w.status = 'planned'; w.year = p.planYear; }
+  else if (p.planYear) { w.status = 'planned'; w.year = p.year; }
+  return n;
+}
+export const buy = (s, p) => purchase(purchaseOf(s, p.watchId) ? undoPurchase(s, { id: `${p.id}-void`, watchId: p.watchId, ts: p.ts }) : s, p);
+export function previewMove(s, watchId, to, withMoney = true) {
+  const w = s.watches.find(x => x.id === watchId);
+  if (!w || w.status !== 'planned') fail('Doar ceasurile planificate pot fi mutate');
+  if (!validYear(to) || to === w.year) fail('Alege alt an');
+  for (const y of [w.year, to]) if (isClosed(s, y)) fail(`Anul ${y} este închis`);
+  const cap = capRON(s, w) ?? 0, a = yearSummary(s, w.year), b = yearSummary(s, to);
+  const amount = withMoney ? Math.min(cap, Math.max(0, a.remaining)) : 0;
+  return { from: w.year, to, cap, amount, afterFrom: a.after + cap - amount, afterTo: b.after - cap + amount, vintage: w.vintage ? vintageIn(s, to, w.id) : [] };
+}
+export function moveWatch(s, { id, watchId, to, withMoney, ts }) {
+  const p = previewMove(s, watchId, to, withMoney), n = clone(s), w = n.watches.find(x => x.id === watchId);
+  w.year = to; n.budgets[to] ??= { base: 0 };
+  if (p.amount) n.events.push({ id, type: 'transfer', ts, from: p.from, to, minor: p.amount, name: `${w.brand} ${w.model}` });
+  return n;
+}
 export function adjust(s, { id, year, minor, note, ts }) {
   if (!validYear(year)) fail('An invalid');
   if (isClosed(s, year)) fail(`Anul ${year} este închis`);
@@ -155,7 +185,7 @@ export function checkState(s) {
   s.watches.forEach(checkWatch);
   const ids = new Set(s.watches.map(w => w.id)), ev = new Set(s.events.map(e => e.id));
   if (ids.size !== s.watches.length || ev.size !== s.events.length) fail('ID-uri duplicate');
-  if (s.events.some(e => !['purchase', 'return', 'adjust', 'rollover'].includes(e.type) || (e.watchId && !ids.has(e.watchId)))) fail('Istoric invalid');
+  if (s.events.some(e => !['purchase', 'return', 'adjust', 'rollover', 'transfer', 'void'].includes(e.type) || (e.watchId && !ids.has(e.watchId)))) fail('Istoric invalid');
   for (const [y, b] of Object.entries(s.budgets)) if (!validYear(Number(y)) || !Number.isSafeInteger(b?.base)) fail('Buget invalid');
   return s;
 }
