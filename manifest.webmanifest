@@ -1,6 +1,6 @@
 {
-  "name": "Watch Archive Test",
-  "short_name": "Watch Test",
+  "name": "The Watch Archive",
+  "short_name": "Watch Archive",
   "lang": "ro",
   "start_url": "./",
   "scope": "./",
