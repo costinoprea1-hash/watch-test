@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Watch Test">
+<meta name="theme-color" content="#101014">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Watch Archive Test</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--card:#323237;--gold:#C9A96E;--warm:#F5E9CE}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--warm);font:17px/1.45 -apple-system,system-ui,sans-serif;padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:auto}
+h1{font-size:26px;margin:0 0 4px;color:var(--gold)}
+h2{font-size:19px;margin:0 0 10px}
+p{margin:0 0 12px}
+section{background:var(--card);border-radius:18px;padding:16px;margin-top:16px}
+ul{list-style:none;margin:0;padding:0}
+#checks li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid rgba(245,233,206,.16)}
+#checks li:first-child{border-top:0}
+#checks b{text-align:right;color:var(--gold)}
+button,label.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:10px;padding:10px 16px;border:1px solid var(--gold);border-radius:14px;background:transparent;color:var(--gold);font:inherit;font-weight:600;text-align:center;cursor:pointer}
+.main{background:var(--gold)!important;color:var(--bg)!important}
+button:disabled{opacity:.45}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--warm);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+#photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+#msg{margin-top:16px;padding:14px 16px;border:1px solid var(--gold);border-radius:14px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Watch Archive</h1>
+<p>Test tehnic. Nu introduce încă datele colecției.</p>
+<div id="msg" role="status" aria-live="polite">Se verifică telefonul…</div>
+
+<section>
+<h2>Starea aplicației</h2>
+<ul id="checks"></ul>
+</section>
+
+<section>
+<h2>1. Poză</h2>
+<p id="count"></p>
+<label class="btn main">Adaugă o poză<input id="pick" type="file" accept="image/*"></label>
+<div id="photos"></div>
+</section>
+
+<section>
+<h2>2. Export</h2>
+<p>Salvează arhiva în Fișiere, apoi iCloud Drive.</p>
+<button id="prep">Pregătește arhiva</button>
+<button id="save" class="main" hidden>Salvează în Fișiere</button>
+</section>
+
+<section>
+<h2>3. Ștergere și restaurare</h2>
+<p>Șterge numai după ce ai văzut arhiva în iCloud Drive.</p>
+<button id="wipe">Șterge datele de test</button>
+<label class="btn main">Restaurează din arhivă<input id="restore" type="file" accept=".zip,application/zip"></label>
+</section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
